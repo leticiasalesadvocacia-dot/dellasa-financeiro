@@ -594,6 +594,10 @@ if (sessionStorage.getItem('ds_auth') === '1') {
         <span><strong>Conta do mês anterior</strong> — pago agora, mas não contabilizar no caixa deste mês</span>
       </label>
     </div>
+    <div id="parcial-encerrar-box" style="display:none;margin-top:12px;padding:10px 12px;background:var(--surface2);border-radius:8px;border:1px dashed var(--border2,#ccc)">
+      <div style="font-size:12px;color:var(--text2);margin-bottom:8px">O restante <strong id="parcial-encerrar-valor"></strong> não vai ser pago/recebido?</div>
+      <button class="btn" style="width:100%;justify-content:center;color:var(--accent2)" onclick="encerrarSaldoParcial(parcialId)"><i class="ti ti-circle-off"></i> Encerrar saldo restante (dar baixa sem pagamento)</button>
+    </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
       <button class="btn" onclick="closeModal('modal-parcial')">Cancelar</button>
       <button class="btn primary" onclick="salvarParcial()"><i class="ti ti-check"></i> Registrar</button>
@@ -2982,7 +2986,7 @@ function renderTabela(tipo, allItems){
             <td class="td-right td-mono" style="font-weight:500;color:${tipo==='receber'?'var(--accent)':'var(--accent2)'}">${fmt(totalG)}</td><td>—</td>
             <td><button onclick="abrirProrrogar('${r.grupoId}')" style="background:none;border:1px solid var(--blue);color:var(--blue);border-radius:6px;padding:2px 8px;font-size:10px;cursor:pointer;font-family:var(--font)" title="Prorrogar/remarcelar parcelas pendentes"><i class="ti ti-calendar-stats"></i> Prorrogar</button></td></tr>
           <tr><td colspan="11" style="padding:0"><div class="parcelas-detail" id="pd-${r.grupoId}">
-            ${g.sort((a,b)=>(a.parcela||0)-(b.parcela||0)).map(p=>`<div class="parcela-item" style="grid-template-columns:22px 28px 1fr auto auto auto auto auto auto auto"><input type="checkbox" class="chk-item" id="chk-${p.id}" onclick="toggleSelecionado('${p.id}',this.checked)" style="cursor:pointer"><span style="color:var(--text3);font-weight:600">${p.parcela}/${p.totalParcelas}</span><span>${p.desc}</span><span class="td-mono" style="font-size:10px">${fmtDate(p.venc)}</span><span class="badge ${p.status}" style="cursor:pointer" onclick="toggleStatus('${p.id}')" title="Clique para alterar">${p.status}</span><span style="font-family:var(--mono);font-size:11px;color:${tipo==='receber'?'var(--accent)':'var(--accent2)'}" title="${temAjuste(p)?'valor original '+fmt(p.valor):''}">${fmt(valEf(p))}</span><button onclick="abrirProrrogarItem('${p.id}')" style="background:none;border:none;cursor:pointer;color:var(--blue);font-size:11px;padding:0 4px" title="Prorrogar esta parcela"><i class="ti ti-calendar-stats"></i></button><button onclick="openParcial('${p.id}')" style="background:none;border:none;cursor:pointer;color:var(--blue);font-size:11px;padding:0 4px" title="Pagamento parcial"><i class="ti ti-coin"></i></button><button onclick="openEdit('${p.id}')" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:11px;padding:0 4px" title="Editar"><i class="ti ti-edit"></i></button><button onclick="confirmarDelete('${p.id}')" style="background:none;border:none;cursor:pointer;color:var(--accent2);font-size:11px;padding:0 4px" title="Excluir"><i class="ti ti-trash"></i></button></div>`).join('')}
+            ${g.sort((a,b)=>(a.parcela||0)-(b.parcela||0)).map(p=>`<div class="parcela-item" style="grid-template-columns:22px 28px 1fr auto auto auto auto auto auto auto${p.status==='parcial'?' auto':''}"><input type="checkbox" class="chk-item" id="chk-${p.id}" onclick="toggleSelecionado('${p.id}',this.checked)" style="cursor:pointer"><span style="color:var(--text3);font-weight:600">${p.parcela}/${p.totalParcelas}</span><span>${p.desc}</span><span class="td-mono" style="font-size:10px">${fmtDate(p.venc)}</span><span class="badge ${p.status}" style="cursor:pointer" onclick="toggleStatus('${p.id}')" title="Clique para alterar">${p.status}</span><span style="font-family:var(--mono);font-size:11px;color:${tipo==='receber'?'var(--accent)':'var(--accent2)'}" title="${temAjuste(p)?'valor original '+fmt(p.valor):''}">${fmt(valEf(p))}</span><button onclick="abrirProrrogarItem('${p.id}')" style="background:none;border:none;cursor:pointer;color:var(--blue);font-size:11px;padding:0 4px" title="Prorrogar esta parcela"><i class="ti ti-calendar-stats"></i></button><button onclick="openParcial('${p.id}')" style="background:none;border:none;cursor:pointer;color:var(--blue);font-size:11px;padding:0 4px" title="Pagamento parcial"><i class="ti ti-coin"></i></button>${p.status==='parcial'?`<button onclick="encerrarSaldoParcial('${p.id}')" style="background:none;border:none;cursor:pointer;color:var(--accent2);font-size:11px;padding:0 4px" title="Encerrar saldo restante (não será pago)"><i class="ti ti-circle-off"></i></button>`:''}<button onclick="openEdit('${p.id}')" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:11px;padding:0 4px" title="Editar"><i class="ti ti-edit"></i></button><button onclick="confirmarDelete('${p.id}')" style="background:none;border:none;cursor:pointer;color:var(--accent2);font-size:11px;padding:0 4px" title="Excluir"><i class="ti ti-trash"></i></button></div>`).join('')}
           </div></td></tr>`;
         }
         const pagoParcial=r.pago_parcial||0;
@@ -3003,6 +3007,7 @@ function renderTabela(tipo, allItems){
           <td style="white-space:nowrap">
             <button onclick="abrirProrrogarItem('${r.id}')" style="background:none;border:none;cursor:pointer;color:var(--blue);padding:2px 4px;font-size:13px" title="Prorrogar pagamento"><i class="ti ti-calendar-stats"></i></button>
             <button onclick="openParcial('${r.id}')" style="background:none;border:none;cursor:pointer;color:var(--blue);padding:2px 4px;font-size:13px" title="Pagamento parcial"><i class="ti ti-coin"></i></button>
+            ${r.status==='parcial'?`<button onclick="encerrarSaldoParcial('${r.id}')" style="background:none;border:none;cursor:pointer;color:var(--accent2);padding:2px 4px;font-size:13px" title="Encerrar saldo restante (não será pago)"><i class="ti ti-circle-off"></i></button>`:''}
             <button onclick="openEdit('${r.id}')" style="background:none;border:none;cursor:pointer;color:var(--text3);padding:2px 4px;font-size:13px" title="Editar"><i class="ti ti-edit"></i></button>
             <button onclick="confirmarDelete('${r.id}')" style="background:none;border:none;cursor:pointer;color:var(--accent2);padding:2px 4px;font-size:13px" title="Excluir"><i class="ti ti-trash"></i></button>
           </td></tr>`;
@@ -3314,6 +3319,11 @@ async function openParcial(id){
   document.getElementById('parcial-data').value=new Date().toISOString().split('T')[0];
   document.getElementById('parcial-resumo').style.display='none';
   document.getElementById('parcial-mes-anterior').checked=false;
+  const encBox=document.getElementById('parcial-encerrar-box');
+  if(jaPago>0&&restante>0.005){
+    encBox.style.display='block';
+    document.getElementById('parcial-encerrar-valor').textContent='de '+fmt(restante);
+  } else encBox.style.display='none';
   document.getElementById('modal-parcial').classList.add('open');
   setTimeout(()=>document.getElementById('parcial-valor').focus(),100);
 
@@ -3352,6 +3362,28 @@ async function salvarParcial(){
   showToast(novoStatus==='pago'?`Pago integralmente!${mesAnterior?' (não contabilizado no caixa deste mês)':''}`:
     `Parcial registrado: ${fmt(novoTotal)} de ${fmt(valEf(item))}`);
   render();
+}
+// Encerra o saldo de um lançamento parcial que não vai ser pago/recebido:
+// o restante vira abatimento (campo desconto) e o item fica quitado pelo que foi efetivamente pago.
+// Para desfazer: editar o lançamento, zerar o desconto e voltar o status para "parcial".
+async function encerrarSaldoParcial(id){
+  const all=await getData();
+  const item=all.find(x=>x.id===id);if(!item)return;
+  const jaPago=parseFloat(item.pago_parcial)||0;
+  const restante=Math.round((valEf(item)-jaPago)*100)/100;
+  if(jaPago<=0||restante<=0.005){showToast('Este lançamento não tem saldo parcial em aberto.');return;}
+  const verbo=item.tipo==='receber'?'recebido':'pago';
+  if(!confirm('Encerrar o saldo de '+fmt(restante)+' de "'+item.desc+'"?\n\nO lançamento fica como '+verbo+' pelo valor que de fato entrou/saiu ('+fmt(jaPago)+'). O restante sai das contas em aberto e dos totais.'))return;
+  const hoje=new Date().toISOString().split('T')[0];
+  const nota='Saldo de '+fmt(restante)+' encerrado sem pagamento em '+fmtDate(hoje);
+  await updateItem(id,{
+    desconto:Math.round((numAj(item.desconto)+restante)*100)/100,
+    status:verbo,
+    obs:item.obs?item.obs+' | '+nota:nota
+  });
+  closeModal('modal-parcial');
+  showToast('Saldo de '+fmt(restante)+' encerrado.');
+  await render();
 }
 let orcFiltro='todos';
 let orcFiltroTipo='todos';
